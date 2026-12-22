@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12304a">
+  <meta name="description" content="Entraîne-toi à mémoriser des couples cap et temps.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Cap & Temps</title>
+  <style>
+    :root { color-scheme: light; --navy:#12304a; --blue:#176b87; --pale:#edf5f8; --line:#d7e2e8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:#f4f7f9; color:#172b38; }
+    header { background:var(--navy); color:white; padding:22px 18px; text-align:center; }
+    header h1 { margin:0 0 5px; font-size:1.6rem; }
+    header p { margin:0; opacity:.88; }
+    main { width:min(680px, calc(100% - 24px)); margin:18px auto 36px; }
+    .panel { background:white; border:1px solid var(--line); border-radius:16px; padding:18px; margin:14px 0; box-shadow:0 3px 14px #17354a0b; }
+    h2 { font-size:1.15rem; margin:0 0 14px; }
+    label { display:block; font-weight:600; margin:12px 0 6px; }
+    input, select { width:100%; padding:12px; border:1px solid #bdcbd3; border-radius:10px; font:inherit; background:white; color:#172b38; }
+    button { border:0; border-radius:11px; padding:12px 16px; font:600 1rem inherit; font-size:1rem; cursor:pointer; background:var(--blue); color:white; }
+    button.secondary { background:var(--pale); color:var(--navy); border:1px solid var(--line); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:15px; }
+    .pairs { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:9px; }
+    .pair { padding:12px; background:var(--pale); border-radius:10px; text-align:center; font-weight:700; font-size:1.08rem; }
+    .muted { color:#536874; font-size:.92rem; }
+    .hidden { display:none !important; }
+    .timer { font-size:2rem; font-weight:800; text-align:center; color:var(--navy); margin:8px; }
+    .answer-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .answer-row span { align-self:center; font-weight:600; }
+    .score { font-size:1.35rem; font-weight:800; color:var(--navy); }
+    .good { color:#147447; } .bad { color:#b33b35; }
+    footer { text-align:center; color:#637783; font-size:.82rem; padding:12px; }
+  </style>
+</head>
+<body>
+<header><h1>Cap & Temps</h1><p>Mémorise les couples, puis teste-toi !</p></header>
+<main>
+  <section id="setup" class="panel">
+    <h2>Préparer un entraînement</h2>
+    <label for="count">Nombre de couples</label>
+    <input id="count" type="number" min="1" max="100" value="10">
+    <label for="duration">Temps de mémorisation</label>
+    <select id="duration">
+      <option value="15">15 secondes</option><option value="30" selected>30 secondes</option>
+      <option value="60">1 minute</option><option value="120">2 minutes</option>
+    </select>
+    <p class="muted">Caps de 0° à 360° par pas de 5°. Temps de 0 à 90 minutes.</p>
+    <div class="actions"><button id="start">Générer et commencer</button></div>
+  </section>
+
+  <section id="study" class="panel hidden">
+    <h2>Phase de mémorisation</h2>
+    <p class="muted">Mémorise les couples avant la fin du compte à rebours.</p>
+    <div id="timer" class="timer" aria-live="polite">00:30</div>
+    <div id="studyPairs" class="pairs"></div>
+    <div class="actions"><button id="finishStudy" class="secondary">Terminer maintenant</button></div>
+  </section>
+
+  <section id="quiz" class="panel hidden">
+    <h2>À toi de restituer !</h2>
+    <p class="muted">Saisis le cap et le temps associés à chaque numéro.</p>
+    <div id="answers"></div>
+    <div class="actions"><button id="correct">Corriger mes réponses</button></div>
+  </section>
+
+  <section id="results" class="panel hidden">
+    <h2>Résultats</h2>
+    <p id="score" class="score"></p>
+    <div id="corrections"></div>
+    <div class="actions"><button id="again">Nouvel entraînement</button></div>
+  </section>
+</main>
+<footer>Cap & Temps · Application autonome</footer>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let pairs = [], remaining = 0, ticker = null;
+  const sections = ["setup","study","quiz","results"];
+  function show(id) { sections.forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+  function makePairs(n) {
+    return Array.from({length:n}, () => ({
+      cap: Math.floor(Math.random()*73)*5,
+      time: Math.floor(Math.random()*91)
+    }));
+  }
+  function fmt(s) { return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+  function stopTimer() { if (ticker !== null) { clearInterval(ticker); ticker = null; } }
+  function beginQuiz() {
+    stopTimer();
+    $("answers").innerHTML = pairs.map((_,i) => `
+      <div class="answer-row">
+        <span>Couple ${i+1}</span>
+        <div><label for="cap${i}">Cap (°)</label><input id="cap${i}" type="number" min="0" max="360" step="5" inputmode="numeric" placeholder="ex. 120">
+        <label for="time${i}">Temps (min)</label><input id="time${i}" type="number" min="0" max="90" step="1" inputmode="numeric" placeholder="ex. 15"></div>
+      </div>`).join("");
+    show("quiz");
+  }
+  $("start").addEventListener("click", () => {
+    const n = Number($("count").value);
+    if (!Number.isInteger(n) || n < 1 || n > 100) { alert("Choisis un nombre entre 1 et 100."); return; }
+    pairs = makePairs(n);
+    $("studyPairs").innerHTML = pairs.map(p => `<div class="pair">${p.cap}° / ${p.time}'</div>`).join("");
+    remaining = Number($("duration").value);
+    $("timer").textContent = fmt(remaining);
+    show("study");
+    stopTimer();
+    ticker = setInterval(() => {
+      remaining -= 1;
+      $("timer").textContent = fmt(Math.max(0, remaining));
+      if (remaining <= 0) beginQuiz();
+    }, 1000);
+  });
+  $("finishStudy").addEventListener("click", beginQuiz);
+  $("correct").addEventListener("click", () => {
+    let points = 0;
+    const details = pairs.map((p,i) => {
+      const cap = Number($("cap"+i).value), time = Number($("time"+i).value);
+      const capOK = $("cap"+i).value.trim() !== "" && cap === p.cap;
+      const timeOK = $("time"+i).value.trim() !== "" && time === p.time;
+      points += Number(capOK) + Number(timeOK);
+      return `<p><strong>Couple ${i+1} :</strong> ${p.cap}° / ${p.time}' — <span class="${capOK ? "good":"bad"}">cap ${capOK?"✓":"✗"}</span>, <span class="${timeOK ? "good":"bad"}">temps ${timeOK?"✓":"✗"}</span></p>`;
+    }).join("");
+    $("score").textContent = `${points} / ${pairs.length*2} bonnes réponses`;
+    $("corrections").innerHTML = details;
+    show("results");
+  });
+  $("again").addEventListener("click", () => { stopTimer(); show("setup"); });
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>

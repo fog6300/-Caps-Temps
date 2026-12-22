@@ -1,0 +1,14 @@
+{
+  "name": "Cap & Temps",
+  "short_name": "Cap & Temps",
+  "description": "Entraînement de mémorisation des couples cap et temps.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f9",
+  "theme_color": "#12304a",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}
